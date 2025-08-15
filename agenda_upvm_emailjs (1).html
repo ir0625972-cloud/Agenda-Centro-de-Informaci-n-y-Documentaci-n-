@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Agenda UPVM</title>
+<style>
+    body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; }
+    h1 { text-align: center; }
+    form { background: white; padding: 20px; border-radius: 8px; max-width: 500px; margin: auto; }
+    label { display: block; margin-top: 10px; font-weight: bold; }
+    select, input, textarea { width: 100%; padding: 8px; margin-top: 5px; }
+    button { margin-top: 15px; padding: 10px 15px; background-color: #007BFF; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background-color: #0056b3; }
+    table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background-color: #007BFF; color: white; }
+    .logo { display: block; margin: auto; max-width: 200px; }
+</style>
+<script src="https://cdn.emailjs.com/dist/email.min.js"></script>
+<script>
+(function(){
+    emailjs.init("TLN5fahcvZZs81jyM"); // Public Key
+})();
+
+let reservas = JSON.parse(localStorage.getItem("reservas")) || [];
+
+function guardarReserva(e) {
+    e.preventDefault();
+    const nombre = document.getElementById("nombre").value;
+    const correo = document.getElementById("correo").value;
+    const area = document.getElementById("area").value;
+    const tipo_evento = document.getElementById("tipo_evento").value;
+    const actividad = document.getElementById("actividad").value;
+    const fecha = document.getElementById("fecha").value;
+    const sala = document.getElementById("sala").value;
+    const hora_inicio = document.getElementById("hora_inicio").value;
+    const duracion = parseInt(document.getElementById("duracion").value);
+    
+    // Calcular hora de fin
+    let [h, m] = hora_inicio.split(":").map(Number);
+    h += duracion;
+    const hora_fin = (h.toString().padStart(2,'0') + ":" + m.toString().padStart(2,'0'));
+
+    // Verificar choques
+    const choque = reservas.some(r => 
+        r.fecha === fecha && r.sala === sala &&
+        !((hora_fin <= r.hora_inicio) || (hora_inicio >= r.hora_fin))
+    );
+    if (choque) {
+        alert("Ese horario ya está reservado en esa sala.");
+        return;
+    }
+
+    const nuevaReserva = {nombre, correo, area, tipo_evento, actividad, fecha, sala, hora_inicio, hora_fin};
+    reservas.push(nuevaReserva);
+    localStorage.setItem("reservas", JSON.stringify(reservas));
+    mostrarReservas();
+
+    // Enviar correo con EmailJS
+    emailjs.send("service_11hlhtx", "template_341m0gj", nuevaReserva)
+        .then(() => alert("Reserva guardada y correo enviado."))
+        .catch(err => alert("Error al enviar correo: " + JSON.stringify(err)));
+
+    document.getElementById("formReserva").reset();
+}
+
+function mostrarReservas() {
+    const tbody = document.getElementById("listaReservas");
+    tbody.innerHTML = "";
+    reservas.forEach((r, i) => {
+        const fila = `<tr>
+            <td>${r.fecha}</td>
+            <td>${r.hora_inicio}</td>
+            <td>${r.hora_fin}</td>
+            <td>${r.sala}</td>
+            <td>${r.nombre}</td>
+            <td>
+                <button onclick="borrarReserva(${i})">Borrar</button>
+            </td>
+        </tr>`;
+        tbody.innerHTML += fila;
+    });
+}
+
+function borrarReserva(i) {
+    if (confirm("¿Seguro que quieres borrar esta reserva?")) {
+        reservas.splice(i, 1);
+        localStorage.setItem("reservas", JSON.stringify(reservas));
+        mostrarReservas();
+    }
+}
+
+window.onload = mostrarReservas;
+</script>
+</head>
+<body>
+
+<img src="IMG-20240508-WA0006 (1).jpg" alt="Logo UPVM" class="logo">
+<h1>Agenda UPVM</h1>
+
+<form id="formReserva" onsubmit="guardarReserva(event)">
+    <label>Nombre</label>
+    <input type="text" id="nombre" required>
+    <label>Correo</label>
+    <input type="email" id="correo" required>
+    <label>Área de adscripción</label>
+    <input type="text" id="area" required>
+    <label>Tipo de evento</label>
+    <input type="text" id="tipo_evento" required>
+    <label>Actividad</label>
+    <textarea id="actividad" required></textarea>
+
+    <label>Fecha</label>
+    <input type="date" id="fecha" min="{today}" max="2025-12-18" required>
+
+    <label>Sala</label>
+    <select id="sala" required>
+        <option value="Sala de Videoconferencia">Sala de Videoconferencia</option>
+        <option value="Sala de Lectura">Sala de Lectura</option>
+        <option value="Sala de Usos Múltiples">Sala de Usos Múltiples</option>
+        <option value="Sala de Cómputo">Sala de Cómputo</option>
+        <option value="Cubículos de Estudio">Cubículos de Estudio</option>
+    </select>
+
+    <label>Hora de inicio</label>
+    <select id="hora_inicio" required>
+        <option>08:00</option><option>09:00</option><option>10:00</option><option>11:00</option>
+        <option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option>
+        <option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option>
+    </select>
+
+    <label>Duración (horas)</label>
+    <select id="duracion" required>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+    </select>
+
+    <button type="submit">Guardar Reserva</button>
+</form>
+
+<h2>Reservas registradas</h2>
+<table>
+<thead>
+<tr>
+    <th>Fecha</th>
+    <th>Inicio</th>
+    <th>Fin</th>
+    <th>Sala</th>
+    <th>Nombre</th>
+    <th>Acciones</th>
+</tr>
+</thead>
+<tbody id="listaReservas"></tbody>
+</table>
+
+</body>
+</html>
